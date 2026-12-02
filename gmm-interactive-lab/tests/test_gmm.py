@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from data import generate_dataset
+from data import GEOMETRIC_PATTERNS, generate_dataset, generate_geometric_dataset
 from gmm import GMM, INIT_METHODS
 
 
@@ -24,6 +24,26 @@ def test_dataset_generation_accepts_editable_distribution_settings():
 def test_dataset_generation_rejects_invalid_settings():
     with pytest.raises(ValueError, match="escala"):
         generate_dataset(100, 2, 7, min_scale=1, max_scale=0.5)
+
+
+@pytest.mark.parametrize("pattern", GEOMETRIC_PATTERNS)
+def test_geometric_datasets_are_deterministic_and_have_expected_shape(pattern):
+    first = generate_geometric_dataset(101, pattern)
+    second = generate_geometric_dataset(101, pattern)
+
+    assert first.shape == (101, 2)
+    np.testing.assert_array_equal(first, second)
+
+
+def test_geometric_circle_has_points_on_a_fixed_radius():
+    points = generate_geometric_dataset(100, "Círculo")
+
+    np.testing.assert_allclose(np.linalg.norm(points, axis=1), 4.0)
+
+
+def test_geometric_dataset_rejects_unknown_patterns():
+    with pytest.raises(ValueError, match="desconhecido"):
+        generate_geometric_dataset(100, "aleatório")
 
 
 def sample_points() -> np.ndarray:

@@ -1,6 +1,8 @@
 """Geração do conjunto de dados usado pelo simulador."""
 import numpy as np
 
+GEOMETRIC_PATTERNS = ("Círculo", "Dois anéis", "Espiral", "Grade")
+
 
 def generate_dataset(
     n_points: int,
@@ -35,3 +37,39 @@ def generate_dataset(
 
     points = np.vstack(clouds)
     return points[rng.permutation(n_points)]
+
+
+def generate_geometric_dataset(n_points: int, pattern: str) -> np.ndarray:
+    """Cria pontos 2D determinísticos em uma forma, sem amostragem probabilística."""
+    if n_points < 1:
+        raise ValueError("É necessário gerar pelo menos um ponto.")
+    if pattern not in GEOMETRIC_PATTERNS:
+        raise ValueError(f"Padrão geométrico desconhecido: {pattern}")
+
+    if pattern == "Círculo":
+        angles = np.linspace(0, 2 * np.pi, n_points, endpoint=False)
+        return 4 * np.column_stack((np.cos(angles), np.sin(angles)))
+
+    if pattern == "Dois anéis":
+        counts = (n_points + 1) // 2, n_points // 2
+        rings = []
+        outer_phase = np.pi / counts[1] if counts[1] else 0.0
+        for radius, count, phase in ((2.0, counts[0], 0.0), (4.0, counts[1], outer_phase)):
+            angles = np.linspace(0, 2 * np.pi, count, endpoint=False) + phase
+            rings.append(radius * np.column_stack((np.cos(angles), np.sin(angles))))
+        return np.vstack(rings)
+
+    if pattern == "Espiral":
+        arm_sizes = np.array([((n_points + 1) // 2), n_points // 2])
+        indices = np.arange(n_points)
+        arm = indices % 2
+        step = indices // 2
+        turns = np.maximum(arm_sizes[arm] - 1, 1)
+        angles = 4 * np.pi * step / turns + arm * np.pi
+        radius = 0.4 + 4.8 * step / turns
+        return np.column_stack((radius * np.cos(angles), radius * np.sin(angles)))
+
+    side = int(np.ceil(np.sqrt(n_points)))
+    axis = np.linspace(-4, 4, side)
+    xx, yy = np.meshgrid(axis, axis)
+    return np.column_stack((xx.ravel()[:n_points], yy.ravel()[:n_points]))

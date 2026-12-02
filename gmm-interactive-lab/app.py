@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from data import generate_dataset
+from data import GEOMETRIC_PATTERNS, generate_dataset, generate_geometric_dataset
 from gmm import GMM
 
 
@@ -13,15 +13,25 @@ st.caption("Ajuste uma mistura gaussiana e acompanhe o algoritmo EM.")
 
 with st.sidebar:
     st.header("Configuração")
+    data_mode = st.selectbox("Tipo de dados", ("Mistura gaussiana", "Padrão geométrico"))
     points = st.slider("Pontos", 100, 3_000, 600, step=100)
-    groups = st.slider("Grupos nos dados", 1, 8, 3)
+    if data_mode == "Mistura gaussiana":
+        groups = st.slider("Grupos nos dados", 1, 8, 3)
+        pattern = None
+    else:
+        groups = None
+        pattern = st.selectbox("Formato", GEOMETRIC_PATTERNS)
     components = st.slider("Componentes do modelo", 1, 8, 3)
+    seed = st.number_input("Seed", min_value=0, max_value=4294967295, value=42, step=1)
     st.caption("Os demais ajustes usam valores padrão.")
 
-settings = (points, groups, components)
+settings = (data_mode, points, groups, pattern, components, seed)
 if st.session_state.get("settings") != settings:
-    data = generate_dataset(points, groups, seed=42)
-    st.session_state["model"] = GMM(n_components=components).initialize(data)
+    if data_mode == "Mistura gaussiana":
+        data = generate_dataset(points, groups, seed=seed)
+    else:
+        data = generate_geometric_dataset(points, pattern)
+    st.session_state["model"] = GMM(n_components=components, random_state=seed).initialize(data)
     st.session_state["settings"] = settings
 
 model = st.session_state["model"]
@@ -48,10 +58,9 @@ if model.last_error:
 elif model.converged_:
     st.success(f"Convergiu em {model.n_iter_} iterações.")
 
-metrics = st.columns(3)
+metrics = st.columns(2)
 metrics[0].metric("Iteração", f"{model.n_iter_}/{model.max_iter}")
-metrics[1].metric("Log-verossimilhança", f"{model.log_likelihood:,.3f}")
-metrics[2].metric("Status", "Convergido" if model.converged_ else "Em andamento")
+metrics[1].metric("Status", "Convergido" if model.converged_ else "Em andamento")
 
 colors = ("#4c78a8", "#f58518", "#54a24b", "#e45756",
           "#b279a2", "#ff9da6", "#9d755d", "#bab0ac")
